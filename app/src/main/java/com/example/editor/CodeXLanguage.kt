@@ -147,6 +147,7 @@ private class CodeXNewlineHandler(
             trimmedBefore.endsWith("[") ||
             trimmedBefore.endsWith("(") ||
             (profile.supportsHashComment && trimmedBefore.endsWith(":")) ||
+            (profile.isLua && opensLuaBlock(trimmedBefore)) ||
             (profile.isTagLanguage && trimmedBefore.endsWith(">") && !trimmedBefore.endsWith("/>") && !trimmedBefore.contains("</"))
 
         val closesBlockRightAfter = (trimmedBefore.endsWith("{") && trimmedAfter.startsWith("}")) ||
@@ -162,6 +163,19 @@ private class CodeXNewlineHandler(
             NewlineHandleResult("\n$currentIndent", 0)
         }
     }
+}
+
+private val LUA_BLOCK_OPENER = Regex("""(^|[\s;)])(then|do|else|repeat)$""")
+private val LUA_END_WORD = Regex("""\bend\b""")
+private val LUA_FUNCTION_HEADER = Regex("""(^|[\s=({,])function\b[^\n]*\)(\s*:\s*[^\n]+)?$""")
+
+internal fun opensLuaBlock(trimmedLine: String): Boolean {
+    // Quita un comentario de línea final (--) para evaluar el código real
+    val code = trimmedLine.substringBefore("--").trimEnd()
+    if (code.isEmpty()) return false
+    if (LUA_BLOCK_OPENER.containsMatchIn(code)) return true
+    if (LUA_FUNCTION_HEADER.containsMatchIn(code) && !LUA_END_WORD.containsMatchIn(code)) return true
+    return false
 }
 
 internal class CodeXAnalyzeManager(
@@ -280,6 +294,8 @@ internal class CodeXAnalyzeManager(
         var inTripleDoubleQuote = false
         var inTripleSingleQuote = false
         var inTemplateLiteral = false
+        var luaLongLevel = -1            // -1 = fuera; >=0 = nivel de [=*[ abierto
+        var luaLongIsComment = false     // true si es --[[ ... ]], false si es string [[ ... ]]
 
         var lineIdx = 0
         var lineStart = 0
@@ -296,6 +312,7 @@ internal class CodeXAnalyzeManager(
 
             if (lineLen == 0) {
                 val color = when {
+                    luaLongLevel >= 0 -> if (luaLongIsComment) EditorColorScheme.COMMENT else EditorColorScheme.LITERAL
                     inBlockComment || inHtmlComment -> EditorColorScheme.COMMENT
                     inTripleDoubleQuote || inTripleSingleQuote || inTemplateLiteral -> EditorColorScheme.LITERAL
                     else -> EditorColorScheme.TEXT_NORMAL
@@ -318,6 +335,20 @@ internal class CodeXAnalyzeManager(
             var i = 0
             while (i < lineLen) {
                 val abs = lineStart + i
+
+                if (luaLongLevel >= 0) {
+                    val closer = "]" + "=".repeat(luaLongLevel) + "]"
+                    val endAbs = indexOfInRange(text, closer, abs, lineEnd)
+                    val longColor = if (luaLongIsComment) EditorColorScheme.COMMENT else EditorColorScheme.LITERAL
+                    spansBuilder.add(lineIdx, SpanFactory.obtain(i, TextStyle.makeStyle(longColor)))
+                    if (endAbs >= 0) {
+                        luaLongLevel = -1
+                        i = (endAbs - lineStart) + closer.length
+                    } else {
+                        i = lineLen
+                    }
+                    continue
+                }
 
                 if (inHtmlComment) {
                     val endAbs = indexOfInRange(text, "-->", abs, lineEnd)
@@ -420,6 +451,45 @@ internal class CodeXAnalyzeManager(
                         i = lineLen
                     }
                     continue
+                }
+
+                // Lua / Luau: comentarios largos --[[ ]], --[==[ ]==] y strings largos [[ ]]
+                if (profile.isLua) {
+                    if (startsWithInRange(text, "--", abs, lineEnd)) {
+                        val level = luaLongBracketLevel(text, abs + 2, lineEnd)
+                        if (level >= 0) {
+                            val openLen = level + 2
+                            val closer = "]" + "=".repeat(level) + "]"
+                            val endAbs = indexOfInRange(text, closer, abs + 2 + openLen, lineEnd)
+                            spansBuilder.add(lineIdx, SpanFactory.obtain(i, TextStyle.makeStyle(EditorColorScheme.COMMENT)))
+                            if (endAbs >= 0) {
+                                i = (endAbs - lineStart) + closer.length
+                            } else {
+                                luaLongLevel = level
+                                luaLongIsComment = true
+                                i = lineLen
+                            }
+                            continue
+                        }
+                        // comentario de una línea (también cubre --!strict de Luau): se resuelve abajo
+                    } else if (ch == '[') {
+                        val level = luaLongBracketLevel(text, abs, lineEnd)
+                        if (level >= 0) {
+                            val openLen = level + 2
+                            val closer = "]" + "=".repeat(level) + "]"
+                            val endAbs = indexOfInRange(text, closer, abs + openLen, lineEnd)
+                            val start = i
+                            if (endAbs >= 0) {
+                                i = (endAbs - lineStart) + closer.length
+                            } else {
+                                luaLongLevel = level
+                                luaLongIsComment = false
+                                i = lineLen
+                            }
+                            spansBuilder.add(lineIdx, SpanFactory.obtain(start, TextStyle.makeStyle(EditorColorScheme.LITERAL)))
+                            continue
+                        }
+                    }
                 }
 
                 // Single-line comments (//, #, --)
@@ -619,6 +689,18 @@ internal class CodeXAnalyzeManager(
         spansBuilder.addNormalIfNull()
         styles.spans = spansBuilder.build()
         return styles
+    }
+
+    /** Si en [pos] empieza `[` `=`* `[`, devuelve el número de `=`; si no, -1. */
+    private fun luaLongBracketLevel(text: String, pos: Int, endIndex: Int): Int {
+        if (pos >= endIndex || text[pos] != '[') return -1
+        var k = pos + 1
+        var level = 0
+        while (k < endIndex && text[k] == '=') {
+            level++
+            k++
+        }
+        return if (k < endIndex && text[k] == '[') level else -1
     }
 
     private fun indexOfInRange(text: String, needle: String, startIndex: Int, endIndex: Int): Int {

@@ -340,6 +340,127 @@ object ProjectTemplateGenerator {
                     La compilación nativa requiere un compilador externo (`clang++` o `g++`).
                 """.trimIndent() + "\n"
             )
+
+            ProjectTemplate.LUA -> mapOf(
+                "main.lua" to """
+                    local Stack = require("src.stack")
+                    local utils = require("src.utils")
+
+                    local function main()
+                        local tareas = Stack.new()
+                        tareas:push("Analizar requisitos")
+                        tareas:push("Escribir código")
+                        tareas:push("Validar pruebas")
+
+                        print(utils.titulo("$projectName"))
+                        while not tareas:isEmpty() do
+                            print("- " .. tareas:pop())
+                        end
+                    end
+
+                    main()
+                """.trimIndent() + "\n",
+                "src/stack.lua" to """
+                    --[[
+                        Pila simple implementada con metatablas.
+                    ]]
+                    local Stack = {}
+                    Stack.__index = Stack
+
+                    function Stack.new()
+                        return setmetatable({ items = {} }, Stack)
+                    end
+
+                    function Stack:push(value)
+                        self.items[#self.items + 1] = value
+                    end
+
+                    function Stack:pop()
+                        local value = self.items[#self.items]
+                        self.items[#self.items] = nil
+                        return value
+                    end
+
+                    function Stack:isEmpty()
+                        return #self.items == 0
+                    end
+
+                    return Stack
+                """.trimIndent() + "\n",
+                "src/utils.lua" to """
+                    local M = {}
+
+                    function M.titulo(nombre)
+                        return string.format("== %s ==", nombre:upper())
+                    end
+
+                    return M
+                """.trimIndent() + "\n",
+                "README.md" to """
+                    # $projectName (Lua)
+
+                    Nota: CodeX IDE incluye resaltado de sintaxis, comentarios largos `--[[ ]]`, indentación y autocompletado para Lua.
+                    La ejecución requiere un intérprete Lua externo (`lua main.lua`).
+                """.trimIndent() + "\n"
+            )
+
+            ProjectTemplate.LUAU -> mapOf(
+                "main.luau" to """
+                    --!strict
+                    local Inventory = require("./src/Inventory")
+
+                    local inv = Inventory.new()
+                    inv:add({ name = "Espada", price = 150, quantity = 1 })
+                    inv:add({ name = "Poción", price = 25, quantity = 4 })
+
+                    print(`Proyecto: $projectName`)
+                    print(`Valor total: {inv:totalValue()}`)
+
+                    for index, item in ipairs(inv.items) do
+                        if item.quantity <= 0 then
+                            continue
+                        end
+                        print(`{index}. {item.name} x{item.quantity}`)
+                    end
+                """.trimIndent() + "\n",
+                "src/Inventory.luau" to """
+                    --!strict
+                    export type Item = {
+                        name: string,
+                        price: number,
+                        quantity: number,
+                    }
+
+                    export type Inventory = typeof(setmetatable({} :: { items: { Item } }, {} :: any))
+
+                    local Inventory = {}
+                    Inventory.__index = Inventory
+
+                    function Inventory.new()
+                        return setmetatable({ items = {} :: { Item } }, Inventory)
+                    end
+
+                    function Inventory.add(self: any, item: Item)
+                        table.insert(self.items, item)
+                    end
+
+                    function Inventory.totalValue(self: any): number
+                        local total = 0
+                        for _, item in self.items do
+                            total += item.price * item.quantity
+                        end
+                        return total
+                    end
+
+                    return Inventory
+                """.trimIndent() + "\n",
+                "README.md" to """
+                    # $projectName (Luau)
+
+                    Nota: CodeX IDE incluye resaltado de sintaxis, anotaciones de tipo, `continue`, strings con backticks y autocompletado para Luau.
+                    La ejecución requiere el runtime `luau` externo o Roblox Studio.
+                """.trimIndent() + "\n"
+            )
         }
     }
 }

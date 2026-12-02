@@ -587,6 +587,8 @@ class CodeXIdeRobolectricTest {
             LanguageId.C,
             LanguageId.CPP,
             LanguageId.PHP,
+            LanguageId.LUA,
+            LanguageId.LUAU,
             LanguageId.PYTHON,
             LanguageId.SQL,
             LanguageId.YAML,

@@ -193,6 +193,7 @@ object CodeValidator {
             LanguageId.JSON -> validateJson(content)
             LanguageId.XML -> validateXml(content)
             LanguageId.HTML -> validateHtml(content)
+            LanguageId.LUA, LanguageId.LUAU -> validateLua(language, content)
             else -> validateBrackets(language, content)
         }
     }
@@ -244,6 +245,116 @@ object CodeValidator {
             ValidationReport(true, "HTML listo para Vista Previa Web.")
         } else {
             ValidationReport(false, "Advertencias en HTML:", issues)
+        }
+    }
+
+    /** Quita comentarios (--, --[[ ]]) y strings de Lua/Luau, conservando saltos de línea. */
+    internal fun stripLuaNoise(src: String): String {
+        val n = src.length
+        val out = StringBuilder(n)
+
+        fun longLevel(pos: Int): Int {
+            if (pos >= n || src[pos] != '[') return -1
+            var k = pos + 1
+            var level = 0
+            while (k < n && src[k] == '=') {
+                level++
+                k++
+            }
+            return if (k < n && src[k] == '[') level else -1
+        }
+
+        fun blank(from: Int, to: Int) {
+            for (k in from until to) out.append(if (src[k] == '\n') '\n' else ' ')
+        }
+
+        var i = 0
+        while (i < n) {
+            val c = src[i]
+            if (c == '-' && i + 1 < n && src[i + 1] == '-') {
+                val level = longLevel(i + 2)
+                if (level >= 0) {
+                    val closer = "]" + "=".repeat(level) + "]"
+                    val end = src.indexOf(closer, i + 4 + level)
+                    val stop = if (end < 0) n else end + closer.length
+                    blank(i, stop)
+                    i = stop
+                } else {
+                    var stop = src.indexOf('\n', i)
+                    if (stop < 0) stop = n
+                    blank(i, stop)
+                    i = stop
+                }
+                continue
+            }
+            if (c == '[') {
+                val level = longLevel(i)
+                if (level >= 0) {
+                    val closer = "]" + "=".repeat(level) + "]"
+                    val end = src.indexOf(closer, i + 2 + level)
+                    val stop = if (end < 0) n else end + closer.length
+                    blank(i, stop)
+                    i = stop
+                    continue
+                }
+            }
+            if (c == '"' || c == '\'' || c == '`') {
+                var k = i + 1
+                while (k < n && src[k] != c && src[k] != '\n') {
+                    if (src[k] == '\\' && k + 1 < n) k++
+                    k++
+                }
+                val stop = if (k < n && src[k] == c) k + 1 else k
+                blank(i, stop)
+                i = stop
+                continue
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
+    private val luaKeywordRegex = Regex("(?<![.:\\w])(function|if|do|end|repeat|until)\\b")
+
+    private fun validateLua(language: LanguageId, content: String): ValidationReport {
+        val clean = stripLuaNoise(content)
+
+        val brackets = validateBrackets(language, clean)
+        if (!brackets.isSuccess) return brackets
+
+        var openers = 0
+        var ends = 0
+        var repeats = 0
+        var untils = 0
+        val statementTail = Regex("(then|else|do|repeat|end)$")
+        for (m in luaKeywordRegex.findAll(clean)) {
+            // Luau: `x = if c then a else b` es una expresión (sin `end`); solo cuenta el `if` de sentencia.
+            if (m.value == "if" && language == LanguageId.LUAU) {
+                val lineStart = clean.lastIndexOf('\n', m.range.first - 1) + 1
+                val prefix = clean.substring(lineStart, m.range.first).trimEnd()
+                val isStatement = prefix.isEmpty() || prefix.endsWith(";") || statementTail.containsMatchIn(prefix)
+                if (!isStatement) continue
+            }
+            when (m.value) {
+                "function", "if", "do" -> openers++
+                "end" -> ends++
+                "repeat" -> repeats++
+                "until" -> untils++
+            }
+        }
+
+        val issues = mutableListOf<String>()
+        if (openers != ends) {
+            issues.add("Bloques function/if/do: $openers, cierres 'end': $ends.")
+        }
+        if (repeats != untils) {
+            issues.add("Bloques 'repeat': $repeats, cierres 'until': $untils.")
+        }
+        return if (issues.isEmpty()) {
+            ValidationReport(true, "Bloques y delimitadores balanceados en ${language.displayName}.")
+        } else {
+            ValidationReport(false, "Estructura ${language.displayName} desbalanceada:", issues)
         }
     }
 

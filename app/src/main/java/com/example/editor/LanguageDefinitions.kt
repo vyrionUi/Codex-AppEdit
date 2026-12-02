@@ -21,6 +21,7 @@ data class LanguageProfile(
     val isJson: Boolean = false,
     val isYaml: Boolean = false,
     val isMarkdown: Boolean = false,
+    val isLua: Boolean = false,
     val caseInsensitiveKeywords: Boolean = false
 )
 
@@ -237,6 +238,66 @@ object LanguageProfiles {
             singleLineComments = listOf("//", "#"),
             supportsSlashComments = true,
             supportsHashComment = true
+        )
+
+        LanguageId.LUA -> LanguageProfile(
+            keywords = setOf("and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"),
+            typesAndBuiltins = setOf("print", "pairs", "ipairs", "next", "type", "tostring", "tonumber", "select", "assert", "error", "pcall", "xpcall", "require", "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "rawlen", "unpack", "table", "string", "math", "os", "io", "coroutine", "utf8", "debug", "_G", "_VERSION", "self"),
+            completions = listOf(
+                CompletionSuggestion("function", "Declarar función", "function name(args)\n    \nend"),
+                CompletionSuggestion("local function", "Función local", "local function name(args)\n    \nend"),
+                CompletionSuggestion("local", "Variable local", "local name = "),
+                CompletionSuggestion("if", "Condicional if", "if condition then\n    \nend"),
+                CompletionSuggestion("ifelse", "if / else", "if condition then\n    \nelse\n    \nend"),
+                CompletionSuggestion("elseif", "Rama elseif", "elseif condition then\n    "),
+                CompletionSuggestion("for", "Bucle for numérico", "for i = 1, 10 do\n    \nend"),
+                CompletionSuggestion("forin", "Bucle for con pairs", "for key, value in pairs(tbl) do\n    \nend"),
+                CompletionSuggestion("fori", "Bucle for con ipairs", "for index, value in ipairs(list) do\n    \nend"),
+                CompletionSuggestion("while", "Bucle while", "while condition do\n    \nend"),
+                CompletionSuggestion("repeat", "Bucle repeat-until", "repeat\n    \nuntil condition"),
+                CompletionSuggestion("pcall", "Llamada protegida", "local ok, err = pcall(function()\n    \nend)"),
+                CompletionSuggestion("require", "Cargar módulo", "local module = require()"),
+                CompletionSuggestion("setmetatable", "Clase con metatabla", "local Class = {}\nClass.__index = Class\n\nfunction Class.new()\n    return setmetatable({}, Class)\nend"),
+                CompletionSuggestion("print", "Imprimir salida", "print()"),
+                CompletionSuggestion("return", "Devolver módulo", "return M")
+            ),
+            singleLineComments = listOf("--"),
+            supportsDashDashComment = true,
+            isLua = true
+        )
+
+        LanguageId.LUAU -> LanguageProfile(
+            keywords = setOf("and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while", "continue", "export", "type", "typeof"),
+            typesAndBuiltins = setOf("print", "pairs", "ipairs", "next", "type", "tostring", "tonumber", "select", "assert", "error", "pcall", "xpcall", "require", "setmetatable", "getmetatable", "rawget", "rawset", "rawequal", "rawlen", "unpack", "table", "string", "math", "os", "io", "coroutine", "utf8", "debug", "_G", "_VERSION", "self", "buffer", "bit32", "vector", "task", "game", "workspace", "script", "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim2", "Enum", "warn", "wait", "spawn", "delay", "tick", "time", "shared", "any", "never", "unknown", "number", "string", "boolean", "thread"),
+            completions = listOf(
+                CompletionSuggestion("type", "Alias de tipo Luau", "type Name = {\n    field: string,\n}"),
+                CompletionSuggestion("export type", "Tipo exportado Luau", "export type Name = {\n    field: string,\n}"),
+                CompletionSuggestion("continue", "Saltar a la siguiente iteración"),
+                CompletionSuggestion("typeof", "Tipo en tiempo de ejecución", "typeof()"),
+                CompletionSuggestion("--!strict", "Modo estricto Luau", "--!strict"),
+                CompletionSuggestion("task.wait", "Esperar (Roblox)", "task.wait()"),
+                CompletionSuggestion("task.spawn", "Ejecutar en hilo nuevo", "task.spawn(function()\n    \nend)"),
+                CompletionSuggestion("game:GetService", "Obtener servicio (Roblox)", "game:GetService(\"\")"),
+                CompletionSuggestion("function", "Declarar función", "function name(args)\n    \nend"),
+                CompletionSuggestion("local function", "Función local", "local function name(args)\n    \nend"),
+                CompletionSuggestion("local", "Variable local", "local name = "),
+                CompletionSuggestion("if", "Condicional if", "if condition then\n    \nend"),
+                CompletionSuggestion("ifelse", "if / else", "if condition then\n    \nelse\n    \nend"),
+                CompletionSuggestion("elseif", "Rama elseif", "elseif condition then\n    "),
+                CompletionSuggestion("for", "Bucle for numérico", "for i = 1, 10 do\n    \nend"),
+                CompletionSuggestion("forin", "Bucle for con pairs", "for key, value in pairs(tbl) do\n    \nend"),
+                CompletionSuggestion("fori", "Bucle for con ipairs", "for index, value in ipairs(list) do\n    \nend"),
+                CompletionSuggestion("while", "Bucle while", "while condition do\n    \nend"),
+                CompletionSuggestion("repeat", "Bucle repeat-until", "repeat\n    \nuntil condition"),
+                CompletionSuggestion("pcall", "Llamada protegida", "local ok, err = pcall(function()\n    \nend)"),
+                CompletionSuggestion("require", "Cargar módulo", "local module = require()"),
+                CompletionSuggestion("setmetatable", "Clase con metatabla", "local Class = {}\nClass.__index = Class\n\nfunction Class.new()\n    return setmetatable({}, Class)\nend"),
+                CompletionSuggestion("print", "Imprimir salida", "print()"),
+                CompletionSuggestion("return", "Devolver módulo", "return M")
+            ),
+            singleLineComments = listOf("--"),
+            supportsDashDashComment = true,
+            isLua = true
         )
 
         LanguageId.PLAIN_TEXT -> LanguageProfile(

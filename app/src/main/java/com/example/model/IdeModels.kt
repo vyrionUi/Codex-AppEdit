@@ -12,6 +12,8 @@ import com.example.ui.theme.BadgeKotlin
 import com.example.ui.theme.BadgeMarkdown
 import com.example.ui.theme.BadgePhp
 import com.example.ui.theme.BadgePython
+import com.example.ui.theme.BadgeLua
+import com.example.ui.theme.BadgeLuau
 import com.example.ui.theme.BadgeSql
 import com.example.ui.theme.BadgeTs
 import com.example.ui.theme.BadgeXml
@@ -251,6 +253,30 @@ enum class LanguageId(
         hasAutocomplete = true,
         executionCapability = ExecutionCapability.EXTERNAL_TOOLCHAIN_REQUIRED
     ),
+    LUA(
+        displayName = "Lua",
+        extensions = listOf("lua"),
+        badgeText = "LUA",
+        badgeColor = BadgeLua,
+        lineComment = "--",
+        blockCommentStart = "--[[",
+        blockCommentEnd = "]]",
+        hasSyntaxHighlighting = true,
+        hasAutocomplete = true,
+        executionCapability = ExecutionCapability.EXTERNAL_TOOLCHAIN_REQUIRED
+    ),
+    LUAU(
+        displayName = "Luau",
+        extensions = listOf("luau"),
+        badgeText = "LUAU",
+        badgeColor = BadgeLuau,
+        lineComment = "--",
+        blockCommentStart = "--[[",
+        blockCommentEnd = "]]",
+        hasSyntaxHighlighting = true,
+        hasAutocomplete = true,
+        executionCapability = ExecutionCapability.EXTERNAL_TOOLCHAIN_REQUIRED
+    ),
     PLAIN_TEXT(
         displayName = "Texto plano",
         extensions = listOf("txt", "log", "env", "gitignore", "properties"),
@@ -287,7 +313,9 @@ enum class ProjectTemplate(
     JAVASCRIPT("Proyecto JavaScript", "Módulo JS moderno y pruebas en WebView", LanguageId.JAVASCRIPT),
     PYTHON("Proyecto Python", "Estructura Python con módulo principal y JSON", LanguageId.PYTHON),
     KOTLIN("Proyecto Kotlin", "Código Kotlin idiomático con paquete y README", LanguageId.KOTLIN),
-    CPP("Proyecto C++", "Estructura C++17 con cabecera y fuente", LanguageId.CPP)
+    CPP("Proyecto C++", "Estructura C++17 con cabecera y fuente", LanguageId.CPP),
+    LUA("Proyecto Lua", "Módulos Lua con tablas, closures y metatablas", LanguageId.LUA),
+    LUAU("Proyecto Luau", "Luau tipado (Roblox) con módulos y anotaciones", LanguageId.LUAU)
 }
 
 @Serializable
