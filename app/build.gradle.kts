@@ -7,6 +7,27 @@ plugins {
   // alias(libs.plugins.google.services)
 }
 
+// ---------- Discord Rich Presence ----------
+// Application ID público de tu app en el Discord Developer Portal (NO es un secreto).
+// Nunca pongas aquí Client Secret, tokens ni credenciales privadas.
+//   -PDISCORD_APPLICATION_ID=123456789012345678   o   variable de entorno DISCORD_APPLICATION_ID
+val discordApplicationId: String =
+  ((findProperty("DISCORD_APPLICATION_ID") as String?) ?: System.getenv("DISCORD_APPLICATION_ID") ?: "").trim()
+require(discordApplicationId.isEmpty() || Regex("\\d{17,20}").matches(discordApplicationId)) {
+  "DISCORD_APPLICATION_ID debe ser el Application ID numérico del Developer Portal (17-20 dígitos)."
+}
+// El SDK oficial se descarga del Developer Portal y NO se puede redistribuir: no está en el repositorio.
+//   -PdiscordSdk=true   (con app/libs/discord_partner_sdk.aar)
+val discordSdkEnabled: Boolean = (findProperty("discordSdk") as String?)?.toBoolean() == true
+val discordSdkAar = file("libs/discord_partner_sdk.aar")
+val discordAbis: List<String> =
+  ((findProperty("discordAbis") as String?) ?: "arm64-v8a").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+if (discordSdkEnabled) {
+  require(discordSdkAar.exists()) {
+    "Falta app/libs/discord_partner_sdk.aar (descárgalo en Developer Portal > Discord Social SDK > Downloads)."
+  }
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -19,6 +40,22 @@ android {
     versionName = System.getenv("VERSION_NAME") ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
+    buildConfigField("boolean", "DISCORD_SDK_ENABLED", discordSdkEnabled.toString())
+
+    if (discordSdkEnabled) {
+      ndk { abiFilters += discordAbis }
+      externalNativeBuild {
+        cmake {
+          cppFlags += "-std=c++20"
+        }
+      }
+    }
+  }
+
+  if (discordSdkEnabled) {
+    externalNativeBuild { cmake { path = file("src/discord/cpp/CMakeLists.txt") } }
   }
 
   // Firma configurable por variables de entorno (GitHub Actions / local).
@@ -70,6 +107,8 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    // Importa el paquete Prefab exportado por discord_partner_sdk.aar.
+    prefab = discordSdkEnabled
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -107,6 +146,9 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
+  if (discordSdkEnabled) {
+    implementation(files(discordSdkAar))
+  }
 
   // Unused template dependencies commented out for faster builds and smaller APK:
   // implementation(platform(libs.firebase.bom))

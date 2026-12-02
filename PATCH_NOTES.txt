@@ -1,0 +1,24 @@
+CodeX IDE — Discord Rich Presence patch
+
+Archivos actualizados:
+- app/build.gradle.kts
+- app/src/discord/cpp/CMakeLists.txt
+- app/src/discord/cpp/discord_bridge.cpp
+- app/src/main/java/com/example/MainActivity.kt
+- README.md
+
+Cambios:
+- Integración CMake oficial mediante Prefab del AAR.
+- Estándar C++20.
+- DISCORDPP_IMPLEMENTATION definido exactamente en el único translation unit del puente.
+- Inicialización Android DiscordSocialSdkInit.setEngineActivity(Activity) cuando la build incluye el SDK.
+- BuildConfig.DISCORD_SDK_ENABLED evita referencias directas al AAR en builds normales.
+- Instrucciones actualizadas: ya no se necesita discordSdkRoot.
+
+IMPORTANTE:
+Este ZIP es un parche de código, no contiene discord_partner_sdk.aar (no redistribuible).
+No se pudo ejecutar Gradle, CMake ni pruebas Android porque este paquete no incluye el proyecto raíz completo,
+Android SDK/NDK ni el AAR oficial. La compilación con el SDK real y la prueba en Discord Android siguen pendientes.
+
+Para compilar localmente con el AAR descargado legítimamente y guardado en app/libs/:
+./gradlew assembleDebug -PDISCORD_APPLICATION_ID=TU_APPLICATION_ID -PdiscordSdk=true

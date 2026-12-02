@@ -1,7 +1,9 @@
 package com.example
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -62,6 +64,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.model.IdeRoute
 import com.example.model.ProjectInfo
+import com.example.presence.describe
 import com.example.ui.components.CodeXLogo
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.ConsoleScreen
@@ -91,9 +94,25 @@ private val PrimaryNavItems = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    /**
+     * Discord's Android AAR provides this initializer. Reflection keeps ordinary builds
+     * (without the non-redistributable AAR) free of a hard class reference.
+     */
+    private fun initializeDiscordSocialSdkIfIncluded() {
+        if (!BuildConfig.DISCORD_SDK_ENABLED) return
+        runCatching {
+            val initializer = Class.forName("com.discord.socialsdk.DiscordSocialSdkInit")
+            val method = initializer.getMethod("setEngineActivity", Activity::class.java)
+            method.invoke(null, this)
+        }.onFailure { error ->
+            Log.e("CodeXIDE", "No se pudo inicializar Discord Social SDK para Android", error)
+        }
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initializeDiscordSocialSdkIfIncluded()
         enableEdgeToEdge()
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
@@ -110,6 +129,7 @@ fun CodeXIdeApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val presenceStatus by viewModel.presenceStatus.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -169,6 +189,8 @@ fun CodeXIdeApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 viewModel.onAppBackgrounded()
+            } else if (event == Lifecycle.Event.ON_START) {
+                viewModel.onAppForegrounded()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -407,7 +429,12 @@ fun CodeXIdeApp(
                             onSetIndentGuides = viewModel::setIndentGuidesEnabled,
                             onSetAutoSave = viewModel::setAutoSaveEnabled,
                             onSetCodingKeyboardBar = viewModel::setShowCodingKeyboardBar,
-                            onSetHighlightColorHex = viewModel::setHighlightColorHex
+                            onSetHighlightColorHex = viewModel::setHighlightColorHex,
+                            discordStatusText = presenceStatus.describe(),
+                            onSetDiscordEnabled = viewModel::setDiscordRpcEnabled,
+                            onSetDiscordShowProject = viewModel::setDiscordShowProject,
+                            onSetDiscordShowLanguage = viewModel::setDiscordShowLanguage,
+                            onSetDiscordShowFileName = viewModel::setDiscordShowFileName
                         )
                     }
 
