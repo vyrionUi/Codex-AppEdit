@@ -4,6 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.discord.DiscordPresenceFactory
+import com.example.discord.DiscordPresenceManager
+import com.example.discord.DiscordPresenceStatus
+import com.example.discord.EditorSnapshot
+import com.example.discord.discordSettings
 import com.example.editor.EditorController
 import com.example.files.FileStorageService
 import com.example.model.AppThemeMode
@@ -25,6 +30,7 @@ import com.example.model.SearchMatch
 import com.example.preferences.PreferencesRepository
 import com.example.services.CodeFormatter
 import com.example.services.CodeValidator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -35,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,7 +78,10 @@ data class IdeUiState(
 class IdeViewModel(
     application: Application,
     private val fileStorage: FileStorageService,
-    private val prefsRepo: PreferencesRepository
+    private val prefsRepo: PreferencesRepository,
+    presenceManagerFactory: (CoroutineScope) -> DiscordPresenceManager = {
+        DiscordPresenceFactory.create(application, it)
+    }
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
@@ -81,6 +91,10 @@ class IdeViewModel(
     )
 
     val editorController = EditorController()
+
+    /** Discord Rich Presence: opcional; si Discord no está disponible la app funciona igual. */
+    private val discordPresence: DiscordPresenceManager = presenceManagerFactory(viewModelScope)
+    val discordStatus: StateFlow<DiscordPresenceStatus> get() = discordPresence.status
 
     private val _uiState = MutableStateFlow(IdeUiState())
     val uiState: StateFlow<IdeUiState> = _uiState.asStateFlow()
@@ -177,6 +191,18 @@ class IdeViewModel(
             }
         }
         bootstrapWorkspace()
+
+        // Solo nombre de proyecto, nombre de archivo y lenguaje: nunca rutas ni contenido.
+        discordPresence.start(
+            settings = _preferences.map { it.discordSettings() },
+            snapshots = _uiState.map { state ->
+                EditorSnapshot(
+                    projectName = state.activeProject?.name,
+                    fileName = state.activeTab?.fileName,
+                    languageName = state.activeTab?.language?.displayName
+                )
+            }
+        )
     }
 
     private fun bootstrapWorkspace() {
@@ -725,7 +751,17 @@ class IdeViewModel(
         }
     }
 
+    fun onAppForegrounded() {
+        discordPresence.setForeground(true)
+    }
+
+    override fun onCleared() {
+        discordPresence.shutdown()
+        super.onCleared()
+    }
+
     fun onAppBackgrounded(): Job {
+        discordPresence.setForeground(false)
         cancelAllAutoSaves()
         snapshotPersistJob?.cancel()
         cursorPersistJob?.cancel()
@@ -1265,6 +1301,10 @@ class IdeViewModel(
     fun setAutoSaveEnabled(enabled: Boolean) = updatePref { it.copy(autoSaveEnabled = enabled) }
     fun setShowCodingKeyboardBar(enabled: Boolean) = updatePref { it.copy(showCodingKeyboardBar = enabled) }
     fun setHighlightColorHex(hex: String) = updatePref { it.copy(highlightColorHex = hex) }
+    fun setDiscordPresenceEnabled(enabled: Boolean) = updatePref { it.copy(discordPresenceEnabled = enabled) }
+    fun setDiscordShowProjectName(show: Boolean) = updatePref { it.copy(discordShowProjectName = show) }
+    fun setDiscordShowLanguage(show: Boolean) = updatePref { it.copy(discordShowLanguage = show) }
+    fun setDiscordShowFileName(show: Boolean) = updatePref { it.copy(discordShowFileName = show) }
 
     private fun updatePref(block: (IdePreferences) -> IdePreferences) {
         viewModelScope.launch { prefsRepo.updatePreferences(block) }

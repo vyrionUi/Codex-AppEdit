@@ -36,3 +36,7 @@ build/
 /.ssh
 /.termux
 /.gitconfig
+
+# Discord SDK
+app/libs/*.aar
+local.properties

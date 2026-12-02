@@ -21,3 +21,8 @@
 # Preserve AndroidX DocumentFile & DataStore
 -keep class androidx.documentfile.** { *; }
 -keep class androidx.datastore.** { *; }
+
+# Discord Rich Presence: JNI y clases del Discord Social SDK
+-keep class com.example.discord.DiscordNativeBridge { native <methods>; }
+-keep class com.discord.socialsdk.** { *; }
+-dontwarn com.discord.socialsdk.**

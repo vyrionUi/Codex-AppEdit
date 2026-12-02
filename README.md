@@ -46,32 +46,34 @@ El APK se adjunta automáticamente a la Release de GitHub.
 
 Requiere JDK 17+ y Android SDK (API 36).
 
-## Discord Rich Presence (opcional)
 
-CodeX IDE puede mostrar tu actividad en Discord (Ajustes → *Discord Rich Presence*).
-Usa el **Discord Social SDK oficial** (Android, versión 1.10 o superior), cuya licencia
-**no permite redistribuirlo**: el AAR no está en este repositorio y hay que descargarlo.
+## Discord Rich Presence (Android)
 
-Sin el SDK la app compila y funciona igual; en Ajustes se verá
-«No disponible: esta compilación no incluye el SDK de Discord». Nunca se simula una conexión.
+CodeX IDE puede mostrar en tu perfil de Discord que lo estás usando. Usa el **Discord Social SDK**
+oficial (Rich Presence por RPC **sin autenticación**, disponible en Android desde Social SDK 1.10).
+Requiere la app de Discord instalada y con sesión iniciada en el mismo teléfono.
 
-1. En <https://discord.com/developers/applications> crea tu aplicación y activa **Discord Social SDK**.
-2. Copia el **Application ID** (público). No uses ni guardes Client Secret en la app.
-3. En *Discord Social SDK → Downloads* descarga el paquete Android y copia
-   `discord_partner_sdk.aar` a `app/libs/` (está en `.gitignore`). El AAR contiene
-   los encabezados y bibliotecas nativas que Gradle importa mediante Prefab.
-4. Compila indicando el Application ID:
+> Estado: el código está integrado y probado con pruebas unitarias, pero **no se ha verificado con la
+> app de Discord en un teléfono real**. Hasta comprobarlo, no se debe dar por funcionando.
 
-```bash
-./gradlew assembleDebug -PDISCORD_APPLICATION_ID=123456789012345678 \
-  -PdiscordSdk=true
-```
+### Qué se envía (privacidad)
+Ajustes → **Discord Rich Presence**: activar/desactivar, mostrar proyecto, lenguaje y nombre de archivo.
+Por defecto solo se muestra el lenguaje. Nunca se envían rutas completas ni el contenido del código.
+Si desactivas el nombre del proyecto o del archivo, ese dato no sale del teléfono.
 
-Requiere NDK y CMake 3.22.1. Solo se compila `arm64-v8a` salvo que pases `-PdiscordAbis=arm64-v8a,armeabi-v7a`.
-La compilación normal de GitHub Actions no incluye el SDK privado: genera una APK sin
-Rich Presence funcional. Para probar la presencia real, compila localmente con el AAR
-legítimo descargado desde el Developer Portal y comprueba el resultado en Discord Android.
-En Android la presencia se publica por RPC con la app de Discord **instalada y con sesión iniciada**.
+### Configuración (una vez)
+1. En el [Developer Portal](https://discord.com/developers/applications) crea una aplicación llamada
+   *CodeX IDE* (ese nombre es el que verán tus amigos) y activa **Discord Social SDK** (Getting Started).
+2. Copia el **Application ID** (es público). **No uses ni guardes el Client Secret en este proyecto.**
+3. En GitHub: *Settings → Secrets and variables → Actions → Variables* → crea la variable
+   `DISCORD_APPLICATION_ID`. En local: `DISCORD_APPLICATION_ID=... ./gradlew assembleDebug`
+   o añade la línea en `local.properties`.
+4. En *Downloads* del mismo apartado baja el SDK para C++/Android y copia `discord_partner_sdk.aar`
+   a `app/libs/`. Sin ese archivo la app compila igual, pero el ajuste mostrará
+   «esta compilación no incluye el Discord Social SDK».
 
-Privacidad: por defecto solo se envía el lenguaje. El nombre del proyecto y del archivo
-son opcionales; nunca se envían rutas ni contenido de código.
+El `.aar` está en `.gitignore` a propósito: revisa los términos del SDK antes de subirlo a un repositorio
+público. Si tu repositorio es privado y te lo permiten, borra la línea `app/libs/*.aar` de `.gitignore`.
+
+Por defecto se compila solo `arm64-v8a`; para más ABIs: `-PdiscordAbis=arm64-v8a,x86_64`
+(deben existir en el AAR).

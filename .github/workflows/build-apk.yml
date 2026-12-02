@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 45
     env:
       VERSION_CODE: ${{ github.run_number }}
+      # Application ID de Discord (público). Se define en Settings → Secrets and variables → Actions → Variables.
+      # NUNCA pongas aquí el Client Secret.
+      DISCORD_APPLICATION_ID: ${{ vars.DISCORD_APPLICATION_ID }}
 
     steps:
       - name: Checkout
@@ -39,6 +42,29 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      # ---------- Pruebas unitarias (no bloquean la generación del APK) ----------
+      - name: Run unit tests
+        id: unit_tests
+        continue-on-error: true
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
+      - name: Report discord SDK status
+        run: |
+          if [ -f app/libs/discord_partner_sdk.aar ]; then
+            echo "Discord Social SDK: incluido (se compila el puente nativo)"
+          else
+            echo "Discord Social SDK: NO incluido (la app compila sin Rich Presence nativo)"
+          fi
+          if [ -z "$DISCORD_APPLICATION_ID" ]; then echo "DISCORD_APPLICATION_ID: sin configurar"; else echo "DISCORD_APPLICATION_ID: configurado"; fi
 
       # ---------- Debug APK (siempre; se puede instalar directamente) ----------
       - name: Build debug APK

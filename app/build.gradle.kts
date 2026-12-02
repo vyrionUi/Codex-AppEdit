@@ -7,26 +7,29 @@ plugins {
   // alias(libs.plugins.google.services)
 }
 
-// ---------- Discord Rich Presence ----------
-// Application ID público de tu app en el Discord Developer Portal (NO es un secreto).
-// Nunca pongas aquí Client Secret, tokens ni credenciales privadas.
-//   -PDISCORD_APPLICATION_ID=123456789012345678   o   variable de entorno DISCORD_APPLICATION_ID
-val discordApplicationId: String =
-  ((findProperty("DISCORD_APPLICATION_ID") as String?) ?: System.getenv("DISCORD_APPLICATION_ID") ?: "").trim()
-require(discordApplicationId.isEmpty() || Regex("\\d{17,20}").matches(discordApplicationId)) {
-  "DISCORD_APPLICATION_ID debe ser el Application ID numérico del Developer Portal (17-20 dígitos)."
+// ---------------------------------------------------------------------------------------------
+// Discord Rich Presence (Discord Social SDK)
+//  - Application ID: variable de entorno / propiedad Gradle / local.properties DISCORD_APPLICATION_ID.
+//    Es un identificador público. NUNCA pongas aquí el Client Secret ni tokens.
+//  - SDK nativo: el AAR se descarga del Discord Developer Portal y se coloca en app/libs/.
+//    Si no existe, la app compila igual y simplemente no publica presencia.
+// ---------------------------------------------------------------------------------------------
+val localProps = java.util.Properties().apply {
+  val f = rootProject.file("local.properties")
+  if (f.exists()) f.inputStream().use { load(it) }
 }
-// El SDK oficial se descarga del Developer Portal y NO se puede redistribuir: no está en el repositorio.
-//   -PdiscordSdk=true   (con app/libs/discord_partner_sdk.aar)
-val discordSdkEnabled: Boolean = (findProperty("discordSdk") as String?)?.toBoolean() == true
+val discordAppId: String =
+  (System.getenv("DISCORD_APPLICATION_ID")
+    ?: providers.gradleProperty("DISCORD_APPLICATION_ID").orNull
+    ?: localProps.getProperty("DISCORD_APPLICATION_ID")
+    ?: "")
+    .trim()
+    .takeIf { it.matches(Regex("^[0-9]{15,25}$")) } // un snowflake de Discord; descarta cualquier otra cosa
+    ?: ""
 val discordSdkAar = file("libs/discord_partner_sdk.aar")
+val hasDiscordSdk = discordSdkAar.exists()
 val discordAbis: List<String> =
-  ((findProperty("discordAbis") as String?) ?: "arm64-v8a").split(",").map { it.trim() }.filter { it.isNotEmpty() }
-if (discordSdkEnabled) {
-  require(discordSdkAar.exists()) {
-    "Falta app/libs/discord_partner_sdk.aar (descárgalo en Developer Portal > Discord Social SDK > Downloads)."
-  }
-}
+  (providers.gradleProperty("discordAbis").orNull ?: "arm64-v8a").split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
 android {
   namespace = "com.example"
@@ -41,21 +44,27 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
-    buildConfigField("boolean", "DISCORD_SDK_ENABLED", discordSdkEnabled.toString())
+    buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordAppId\"")
 
-    if (discordSdkEnabled) {
+    if (hasDiscordSdk) {
+      // Solo las ABIs indicadas (por defecto arm64-v8a); cámbialo con -PdiscordAbis=arm64-v8a,x86_64
       ndk { abiFilters += discordAbis }
       externalNativeBuild {
         cmake {
           cppFlags += "-std=c++20"
+          arguments += "-DANDROID_STL=c++_shared"
         }
       }
     }
   }
 
-  if (discordSdkEnabled) {
-    externalNativeBuild { cmake { path = file("src/discord/cpp/CMakeLists.txt") } }
+  if (hasDiscordSdk) {
+    externalNativeBuild {
+      cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+        version = "3.22.1"
+      }
+    }
   }
 
   // Firma configurable por variables de entorno (GitHub Actions / local).
@@ -107,8 +116,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
-    // Importa el paquete Prefab exportado por discord_partner_sdk.aar.
-    prefab = discordSdkEnabled
+    if (hasDiscordSdk) prefab = true // el AAR de Discord expone la librería nativa vía Prefab
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -125,6 +133,10 @@ android {
 // This makes it easy to add them back in the future if needed.
 dependencies {
   coreLibraryDesugaring(libs.desugar.jdk.libs)
+  if (hasDiscordSdk) {
+    implementation(files("libs/discord_partner_sdk.aar"))
+    implementation("androidx.browser:browser:1.8.0") // dependencia que exige el SDK de Discord
+  }
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.sora.editor.bom))
   implementation(libs.sora.editor)
@@ -146,9 +158,6 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
-  if (discordSdkEnabled) {
-    implementation(files(discordSdkAar))
-  }
 
   // Unused template dependencies commented out for faster builds and smaller APK:
   // implementation(platform(libs.firebase.bom))

@@ -427,7 +427,12 @@ data class IdePreferences(
     val recentProjects: List<ProjectInfo> = emptyList(),
     val recentFilePaths: List<PersistedTabRef> = emptyList(),
     val openTabs: List<PersistedTabRef> = emptyList(),
-    val activeTabPath: String? = null
+    val activeTabPath: String? = null,
+    // Discord Rich Presence (privacidad por defecto: no se envía proyecto ni archivo)
+    val discordPresenceEnabled: Boolean = true,
+    val discordShowProjectName: Boolean = false,
+    val discordShowLanguage: Boolean = true,
+    val discordShowFileName: Boolean = false
 )
 
 // Type-safe Navigation Compose routes

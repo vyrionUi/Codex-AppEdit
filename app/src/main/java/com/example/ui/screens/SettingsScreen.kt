@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.discord.DiscordPresenceStatus
 import com.example.model.AppThemeMode
 import com.example.model.EditorFontFamily
 import com.example.model.EditorThemePreset
@@ -68,7 +69,12 @@ fun SettingsScreen(
     onSetAutoSave: (Boolean) -> Unit,
     onSetCodingKeyboardBar: (Boolean) -> Unit,
     onSetHighlightColorHex: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    discordStatus: DiscordPresenceStatus = DiscordPresenceStatus.Disabled,
+    onSetDiscordEnabled: (Boolean) -> Unit = {},
+    onSetDiscordShowProject: (Boolean) -> Unit = {},
+    onSetDiscordShowLanguage: (Boolean) -> Unit = {},
+    onSetDiscordShowFileName: (Boolean) -> Unit = {}
 ) {
     val colors = LocalCodeXColors.current
 
@@ -292,6 +298,51 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            // Discord Rich Presence
+            item {
+                SettingsSection(title = "DISCORD RICH PRESENCE") {
+                    SettingSwitchRow(
+                        title = "Mostrar actividad en Discord",
+                        subtitle = "Requiere la app de Discord instalada y con sesión iniciada",
+                        checked = preferences.discordPresenceEnabled,
+                        testTag = "setting_discord_enabled",
+                        onCheckedChange = onSetDiscordEnabled
+                    )
+                    HorizontalDivider(color = colors.border)
+                    SettingSwitchRow(
+                        title = "Mostrar nombre del proyecto",
+                        subtitle = "Si lo desactivas, el nombre no se envía a Discord",
+                        checked = preferences.discordShowProjectName,
+                        testTag = "setting_discord_project",
+                        onCheckedChange = onSetDiscordShowProject
+                    )
+                    HorizontalDivider(color = colors.border)
+                    SettingSwitchRow(
+                        title = "Mostrar lenguaje",
+                        subtitle = "Por ejemplo: Kotlin, Lua o Python",
+                        checked = preferences.discordShowLanguage,
+                        testTag = "setting_discord_language",
+                        onCheckedChange = onSetDiscordShowLanguage
+                    )
+                    HorizontalDivider(color = colors.border)
+                    SettingSwitchRow(
+                        title = "Mostrar nombre del archivo",
+                        subtitle = "Solo el nombre, nunca rutas ni el contenido del código",
+                        checked = preferences.discordShowFileName,
+                        testTag = "setting_discord_file",
+                        onCheckedChange = onSetDiscordShowFileName
+                    )
+                    HorizontalDivider(color = colors.border)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Estado: " + discordStatusLabel(discordStatus),
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("setting_discord_status")
+                    )
+                }
+            }
         }
     }
 }
@@ -372,4 +423,17 @@ private fun SettingSwitchRow(
             modifier = Modifier.testTag(testTag)
         )
     }
+}
+
+
+private fun discordStatusLabel(status: DiscordPresenceStatus): String = when (status) {
+    DiscordPresenceStatus.Disabled -> "desactivado"
+    DiscordPresenceStatus.NotConfigured -> "falta configurar el Application ID de Discord en esta compilación"
+    DiscordPresenceStatus.SdkUnavailable -> "esta compilación no incluye el Discord Social SDK"
+    DiscordPresenceStatus.Paused -> "en pausa (la app está en segundo plano)"
+    DiscordPresenceStatus.Connecting -> "conectando con Discord…"
+    DiscordPresenceStatus.Connected -> "conectado (Discord aceptó la actividad)"
+    DiscordPresenceStatus.DiscordNotInstalled -> "la app de Discord no está instalada"
+    is DiscordPresenceStatus.Disconnected -> "Discord desconectado, reintentando (${status.message})"
+    is DiscordPresenceStatus.Error -> "error de conexión, reintentando (${status.message})"
 }
