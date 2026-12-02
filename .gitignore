@@ -29,3 +29,10 @@ google-services.json
 app/build/
 build/
 .gradle/
+
+# Termux
+/codex
+/storage
+/.ssh
+/.termux
+/.gitconfig
